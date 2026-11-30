@@ -202,6 +202,21 @@ class CpInputData(BaseModelWithPath):
         return _validate_path_prefix(p)
     
 
+class MvInputData(BaseModelWithPath):
+    """Input data for mv command."""
+    target_path: Path
+
+    @field_validator("target_path", mode="before")
+    @classmethod
+    def validate_path_format(cls, v) -> Path:
+        return _validate_path_format(v)
+
+    @field_validator("target_path")
+    @classmethod
+    def validate_path_prefix(cls, p: Path) -> Path:
+        return _validate_path_prefix(p)
+    
+
 def _validate_base_path(path: Path, resource_name: str):
     """Function to restrict path based on the target resource."""
 

@@ -17,6 +17,7 @@ from alcf.filesystem.validation import (
     ViewInputData,
     MkdirInputData,
     CpInputData,
+    MvInputData,
     BaseModelWithPath,
 )
 from alcf.maintenance import require_component_operational
@@ -461,9 +462,28 @@ class AlcfAdapter(FilesystemFacilityAdapter, AlcfAuthenticatedAdapter):
         resource: status_models.Resource, 
         user: User, 
         request_model: filesystem_models.PostMoveRequest,
-    ) -> filesystem_models.PostMoveResponse:
-        raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="Not implemented yet.")
+    ) -> str:
 
+        # Build data for the command
+        input_data = request_model.model_dump()
+
+        # Validate data
+        validate_data_with_path(input_data, MvInputData, resource.name)
+
+        # Submit task to Globus Compute and wait for the task ID
+        task_id = await globus_utils.submit_task("mv", resource.name, input_data, user)
+
+        # Return task ID to the user
+        return task_id
+    
+
+    # Format mv response
+    def format_mv_response(
+        self: "AlcfAdapter",
+        result
+    ) -> filesystem_models.PostMoveResponse:
+        return filesystem_models.PostMoveResponse(**result)
+    
 
     # Cp
     @require_component_operational(APIComponent.FILESYSTEM)
