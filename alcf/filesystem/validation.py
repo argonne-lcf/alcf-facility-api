@@ -184,6 +184,22 @@ class ViewInputData(BaseModelWithPath):
 class MkdirInputData(BaseModelWithPath):
     """Input data for mkdir command."""
     parent: Optional[bool] = Field(default=False)
+
+
+class CpInputData(BaseModelWithPath):
+    """Input data for cp command."""
+    target_path: Path
+    dereference: Optional[bool] = Field(default=False)
+
+    @field_validator("target_path", mode="before")
+    @classmethod
+    def validate_path_format(cls, v) -> Path:
+        return _validate_path_format(v)
+
+    @field_validator("target_path")
+    @classmethod
+    def validate_path_prefix(cls, p: Path) -> Path:
+        return _validate_path_prefix(p)
     
 
 def _validate_base_path(path: Path, resource_name: str):
