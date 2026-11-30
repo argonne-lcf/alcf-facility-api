@@ -18,6 +18,7 @@ from alcf.filesystem.validation import (
     MkdirInputData,
     CpInputData,
     MvInputData,
+    StatInputData,
     BaseModelWithPath,
 )
 from alcf.maintenance import require_component_operational
@@ -327,8 +328,34 @@ class AlcfAdapter(FilesystemFacilityAdapter, AlcfAuthenticatedAdapter):
         user: User, 
         path: str, 
         dereference: bool,
+    ) -> str:
+
+        # Unsupported option
+        if dereference:
+            raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="'dereference' option for 'stat' not implemented yet.")
+
+        # Build data for the command
+        input_data = input_data = {
+            "path": path,
+            "dereference": dereference
+        }
+
+        # Validate data
+        validate_data_with_path(input_data, StatInputData, resource.name)
+
+        # Submit task to Globus Compute and wait for the result
+        task_id = await globus_utils.submit_task("stat", resource.name, input_data, user)
+
+        # Return task ID to the user
+        return task_id
+
+
+    # Format stat response
+    def format_stat_response(
+        self: "AlcfAdapter",
+        result
     ) -> filesystem_models.GetFileStatResponse:
-        raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="Not implemented yet.")
+        return filesystem_models.GetFileStatResponse(output=result)
 
 
     # Rm
