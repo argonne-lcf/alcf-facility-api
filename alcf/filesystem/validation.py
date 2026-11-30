@@ -200,7 +200,7 @@ class CpInputData(BaseModelWithPath):
     @classmethod
     def validate_path_prefix(cls, p: Path) -> Path:
         return _validate_path_prefix(p)
-    
+
 
 class MvInputData(BaseModelWithPath):
     """Input data for mv command."""
@@ -215,6 +215,11 @@ class MvInputData(BaseModelWithPath):
     @classmethod
     def validate_path_prefix(cls, p: Path) -> Path:
         return _validate_path_prefix(p)
+
+
+class StatInputData(BaseModelWithPath):
+    """Input data for stat command."""
+    dereference: Optional[bool] = Field(default=False)
     
 
 def _validate_base_path(path: Path, resource_name: str):
