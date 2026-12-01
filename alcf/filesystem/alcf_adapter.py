@@ -540,5 +540,4 @@ class AlcfAdapter(FilesystemFacilityAdapter, AlcfAuthenticatedAdapter):
         self: "AlcfAdapter",
         result
     ) -> filesystem_models.PostCopyResponse:
-        raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="Not implemented yet.")
         return filesystem_models.PostCopyResponse(**result)
