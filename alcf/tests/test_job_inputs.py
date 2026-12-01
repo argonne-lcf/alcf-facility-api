@@ -34,11 +34,11 @@ passed: list[str] = []
 failed: list[str] = []
 
 
-def submit_job(commands: str) -> dict:
+def submit_job(commands: str, bash_flags: str = "-lc") -> dict:
     url = f"{BASE_URL}/compute/job/{COMPUTE_RESOURCE_ID}"
     data = {
         "executable": "/bin/bash",
-        "arguments": ["-lc", commands],
+        "arguments": [bash_flags, commands],
         "stdout_path": OUTPUT_PATH,
         "stderr_path": OUTPUT_PATH,
         "resources": {"node_count": 1},
@@ -71,11 +71,12 @@ def run_case(index: int, case: dict) -> bool:
     label = f"case_{index}"
     commands = case["commands"]
     expected = case["expected"]
+    bash_flags = case.get("bash_flags", "-lc")
 
     section(f"TEST {index}/{len(CASES) - 1}")
     set_current_test(label)
     try:
-        submit_data = submit_job(commands)
+        submit_data = submit_job(commands, bash_flags=bash_flags)
         job_id = str(submit_data.get("job_id") or submit_data.get("id") or "")
         if not job_id:
             print(f"  [FAIL] No job_id in submit response: {submit_data}")
