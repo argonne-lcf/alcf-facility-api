@@ -1,5 +1,4 @@
 import base64
-import textwrap
 
 from fastapi import HTTPException
 from starlette.status import HTTP_500_INTERNAL_SERVER_ERROR, HTTP_400_BAD_REQUEST
@@ -28,6 +27,10 @@ PBS_STATE_FROM_IRI_STATE = {
     compute_models.JobState.FAILED.value: [4, 11],
 }
 SUPPORTED_IRI_STATES = list(PBS_STATE_FROM_IRI_STATE.keys())
+
+# Flags for #!/bin/bash when running a multi-line script
+# `-c` is not present since it is implicit when running scripts.
+_SHEBANG_SAFE_BASH_FLAGS = set("abefhBCEu")
 
 
 # Get nested value
@@ -199,7 +202,8 @@ def get_graphql_job_from_iri_jobspec(
 
 
 def normalize_shell_command(graphql_job: graphql_models.Job) -> graphql_models.Job:
-    """Switch to shellPath/scriptContent if /bin/bash command is multi-line."""
+    """Switch to shellPath/scriptContent if /bin/bash command is multi-line.
+    """
     if graphql_job.commandArgs and graphql_job.remoteCommand == "/bin/bash":
 
         # Validate /bin/bash IRI inputs
@@ -209,15 +213,59 @@ def normalize_shell_command(graphql_job: graphql_models.Job) -> graphql_models.J
                 detail="List of arguments for /bin/bash must have a length of 2."
             )
 
+        # Split flags from commands
+        flags, commands = graphql_job.commandArgs[0], graphql_job.commandArgs[1]
+
         # Switch to shellPath and scriptContent if commands include multiple lines
-        commands = textwrap.dedent(graphql_job.commandArgs[1]).strip()
         if "\n" in commands:
+            script = _build_script_with_flags(flags, commands)
             graphql_job.shellPath = graphql_job.remoteCommand
-            graphql_job.scriptContent = base64.urlsafe_b64encode(commands.encode("utf-8")).decode("ascii")
+            graphql_job.scriptContent = base64.urlsafe_b64encode(script.encode("utf-8")).decode("ascii")
             graphql_job.remoteCommand = None
             graphql_job.commandArgs = None
 
-    return graphql_job    
+    return graphql_job
+
+
+def _build_script_with_flags(flags: str, commands: str) -> str:
+    """Build a bash script body that preserves `commandArgs[0]` flags."""
+
+    # No flags to preserve: just return the body unchanged.
+    if not flags or flags in ("-c", "--"):
+        return commands
+
+    # Validate command arguments to make sure they are short-flags
+    if not flags.startswith("-") or flags.startswith("--") or " " in flags:
+        raise HTTPException(
+            status_code=HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Cannot convert bash arguments '{flags}' to a script: only "
+                "short-flag clusters (e.g. '-lc', '-lec') are supported for "
+                "multi-line commands."
+            ),
+        )
+
+    # Build shebang header for #!/bin/bash
+    shebang_flags = ""
+    for ch in flags[1:]:
+        if ch == "c":
+            # `-c` is implicit when writing a script file; drop it.
+            continue
+        if ch not in _SHEBANG_SAFE_BASH_FLAGS:
+            raise HTTPException(
+                status_code=HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Cannot convert bash flag '-{ch}' to a script shebang. "
+                    f"Supported options are {_SHEBANG_SAFE_BASH_FLAGS}."
+                ),
+            )
+        shebang_flags += ch
+
+    if not shebang_flags:
+        return commands
+
+    # Add the shebang on the first line of the commands
+    return f"#!/bin/bash -{shebang_flags}\n{commands}"
 
 
 # Get IRI Job from GraphQL Job
