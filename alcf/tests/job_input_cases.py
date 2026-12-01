@@ -2,8 +2,10 @@
 Test cases for test_job_inputs.py.
 
 Each entry in CASES is a dict with:
-    commands : bash commands to run inside the job
-    expected : single string that must appear in the job's stdout
+    commands   : bash commands to run inside the job
+    expected   : single string that must appear in the job's stdout
+    bash_flags : optional override of the bash flags passed as commandArgs[0]
+                 (default: "-lc"). Use e.g. "-lec" to request exit-on-error.
 
 Cases are identified by their index in this list.
 To add a new test case, just append a new dict to CASES.
@@ -194,15 +196,32 @@ fi
         "expected": "[LOG] Starting deployment...\n[LOG] Pulling latest changes...\n[LOG] Building application...\n[LOG] Deploying application...\n[LOG] Application started\n[LOG] Deployment successful",
     },
     {
-        "commands": "\necho == dirs\nls -ld /eagle/iri_api 2>&1\necho == builds\ntimeout 120 find /eagle/iri_api/tests ~ -maxdepth 5 -type f \\( -name \"erf*\" -o -name \"*.testtxt\" \\) 2>/dev/null | head -40\necho == done\n",
-        "expected": "== dirs\ndrwxrws--- 9 root iri_api 4096 Nov 17 19:32 /eagle/iri_api\n== builds\n/eagle/iri_api/tests/hello.testtxt\n== done"
+        "commands": "\necho == dirs\nif [ -d /eagle/iri_api ]; then echo /eagle/iri_api EXISTS; else echo /eagle/iri_api MISSING; fi\necho == builds\ntimeout 120 find /eagle/iri_api/tests ~ -maxdepth 5 -type f \\( -name \"erf*\" -o -name \"*.testtxt\" \\) 2>/dev/null | head -40\necho == done\n",
+        "expected": "== dirs\n/eagle/iri_api EXISTS\n== builds\n/eagle/iri_api/tests/hello.testtxt\n== done"
     },
     {
-        "commands": "\necho == dirs\nls -ld /eagle/iri_api 2>&1\necho == builds\ntimeout 120 find /eagle/iri_api/tests ~ -maxdepth 5 -type f \( -name \"erf*\" -o -name \"*.testtxt\" \) 2>/dev/null | head -40\necho == done\n",
-        "expected": "== dirs\ndrwxrws--- 9 root iri_api 4096 Nov 17 19:32 /eagle/iri_api\n== builds\n/eagle/iri_api/tests/hello.testtxt\n== done"
+        "commands": "\necho == dirs\nif [ -d /eagle/iri_api ]; then echo /eagle/iri_api EXISTS; else echo /eagle/iri_api MISSING; fi\necho == builds\ntimeout 120 find /eagle/iri_api/tests ~ -maxdepth 5 -type f \( -name \"erf*\" -o -name \"*.testtxt\" \) 2>/dev/null | head -40\necho == done\n",
+        "expected": "== dirs\n/eagle/iri_api EXISTS\n== builds\n/eagle/iri_api/tests/hello.testtxt\n== done"
     },
     {
         "commands": "cd /eagle/iri_api && echo '=== TOTAL ENERGY ===' && grep -i 'total energy' tests/test.out | tail -5 && cat /tmp/gnu_chunk_ac 2>/dev/null || echo 'no chunk c'",
         "expected": "=== TOTAL ENERGY ===\ntotal energy from file\nno chunk c"
-    }
+    },
+    {
+        "commands": "echo Start\ncat <<EOF\nalpha\nbeta gamma\nEOF\necho End\n",
+        "expected": "Start\nalpha\nbeta gamma\nEnd",
+    },
+    {
+        "commands": "echo Start\ncat <<-EOF\n\tindented with tab\n\tEOF\necho End\n",
+        "expected": "Start\nindented with tab\nEnd",
+    },
+    {
+        "bash_flags": "-lec",
+        "commands": "if [[ $- == *e* ]]; then echo ERREXIT_ON; else echo ERREXIT_OFF; fi\n",
+        "expected": "ERREXIT_ON",
+    },
+    {
+        "commands": "if shopt -q login_shell; then echo IS_LOGIN; else echo NOT_LOGIN; fi\n",
+        "expected": "IS_LOGIN",
+    },
 ]
