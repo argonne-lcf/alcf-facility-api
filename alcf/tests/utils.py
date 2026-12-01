@@ -85,6 +85,9 @@ _FS_V1_METHOD: dict[str, str] = {
     "tail": "GET",
     "checksum": "GET",
     "file": "GET",
+    "stat": "GET",
+    "cp": "POST",
+    "mv": "POST",
     "rm": "DELETE",
 }
 
