@@ -34,6 +34,8 @@ TEST_SUBDIR = None
 TEST_SUBDIR_FILE = None
 TEST_JSON_FILE = None
 TEST_TEXT_FILE = None
+TEST_COPY_FILE = None
+TEST_MOVED_FILE = None
 
 passed: list[str] = []
 failed: list[str] = []
@@ -140,6 +142,50 @@ def test_ls_dir() -> bool:
             "POST",
             "ls",
             payload={"path": TEST_DIR},
+        )
+        return True
+    except SystemExit:
+        return False
+
+
+def test_cp() -> bool:
+    section("TEST: cp")
+    try:
+        submit_and_wait(
+            "cp (copy notes.txt to notes_copy.txt)",
+            "POST",
+            "cp",
+            payload={"path": TEST_TEXT_FILE, "target_path": TEST_COPY_FILE},
+            expected_status=201,
+        )
+        return True
+    except SystemExit:
+        return False
+
+
+def test_mv() -> bool:
+    section("TEST: mv")
+    try:
+        submit_and_wait(
+            "mv (move data.json to data_moved.json)",
+            "POST",
+            "mv",
+            payload={"path": TEST_JSON_FILE, "target_path": TEST_MOVED_FILE},
+            expected_status=201,
+        )
+        return True
+    except SystemExit:
+        return False
+
+
+def test_stat() -> bool:
+    section("TEST: stat")
+    try:
+        submit_and_wait(
+            "stat (metadata of notes.txt)",
+            "POST",
+            "stat",
+            payload={"path": TEST_TEXT_FILE, "dereference": False},
         )
         return True
     except SystemExit:
@@ -281,7 +327,7 @@ def test_rm() -> bool:
 def main() -> None:
     global BASE_URL, HEADERS, FILESYSTEM_RESOURCE_ID, COMPUTE_RESOURCE_ID
     global ACCOUNT, QUEUE, FILESYSTEM, OWNER, BASE_PATH, TEST_DIR, TEST_SUBDIR, TEST_SUBDIR_FILE
-    global TEST_JSON_FILE, TEST_TEXT_FILE
+    global TEST_JSON_FILE, TEST_TEXT_FILE, TEST_COPY_FILE, TEST_MOVED_FILE
 
     BASE_URL = get_base_url()
     HEADERS = get_headers()
@@ -297,6 +343,8 @@ def main() -> None:
     TEST_SUBDIR_FILE = f"{TEST_SUBDIR}/test.txt"
     TEST_JSON_FILE = f"{TEST_DIR}/data.json"
     TEST_TEXT_FILE = f"{TEST_DIR}/notes.txt"
+    TEST_COPY_FILE = f"{TEST_DIR}/notes_copy.txt"
+    TEST_MOVED_FILE = f"{TEST_DIR}/data_moved.json"
 
     print("\nFilesystem Test Suite")
     print(f"  BASE_URL               : {BASE_URL}")
@@ -307,10 +355,15 @@ def main() -> None:
     print(f"  TEST_SUBDIR            : {TEST_SUBDIR}")
     print(f"  TEST_TEXT_FILE         : {TEST_TEXT_FILE}")
     print(f"  TEST_JSON_FILE         : {TEST_JSON_FILE}")
+    print(f"  TEST_COPY_FILE         : {TEST_COPY_FILE}")
+    print(f"  TEST_MOVED_FILE        : {TEST_MOVED_FILE}")
 
     record("mkdir", test_mkdir)
     record("populate", test_populate)
     record("ls", test_ls_dir)
+    record("cp", test_cp)
+    record("mv", test_mv)
+    record("stat", test_stat)
     record("chmod", test_chmod)
     record("chown", test_chown)
     record("head", test_head)
