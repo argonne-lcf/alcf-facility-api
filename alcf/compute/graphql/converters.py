@@ -28,10 +28,6 @@ PBS_STATE_FROM_IRI_STATE = {
 }
 SUPPORTED_IRI_STATES = list(PBS_STATE_FROM_IRI_STATE.keys())
 
-# Flags for #!/bin/bash when running a multi-line script
-# `-c` is not present since it is implicit when running scripts.
-_SHEBANG_SAFE_BASH_FLAGS = set("abefhBCEu")
-
 
 # Get nested value
 def get_nested_value(obj, path):
@@ -245,21 +241,8 @@ def _build_script_with_flags(flags: str, commands: str) -> str:
             ),
         )
 
-    # Build shebang header for #!/bin/bash
-    shebang_flags = ""
-    for ch in flags[1:]:
-        if ch == "c":
-            # `-c` is implicit when writing a script file; drop it.
-            continue
-        if ch not in _SHEBANG_SAFE_BASH_FLAGS:
-            raise HTTPException(
-                status_code=HTTP_400_BAD_REQUEST,
-                detail=(
-                    f"Cannot convert bash flag '-{ch}' to a script shebang. "
-                    f"Supported options are {_SHEBANG_SAFE_BASH_FLAGS}."
-                ),
-            )
-        shebang_flags += ch
+    # Remove c flag for #!/bin/bash (not needed when running scripts)
+    shebang_flags = flags[1:].replace("c", "")
 
     if not shebang_flags:
         return commands
