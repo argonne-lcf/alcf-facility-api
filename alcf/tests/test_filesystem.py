@@ -18,6 +18,7 @@ from utils import (
     set_current_test,
     section,
     result_summary,
+    filesystem_request,
 )
 
 BASE_URL = None
@@ -34,6 +35,8 @@ TEST_SUBDIR = None
 TEST_SUBDIR_FILE = None
 TEST_JSON_FILE = None
 TEST_TEXT_FILE = None
+TEST_COPY_FILE = None
+TEST_MOVED_FILE = None
 
 passed: list[str] = []
 failed: list[str] = []
@@ -52,24 +55,21 @@ def fs_url(op: str) -> str:
     return f"{BASE_URL}/filesystem/{op}/{FILESYSTEM_RESOURCE_ID}"
 
 
-def submit_and_wait(label: str, method: str, op: str, payload: dict | None = None, params: dict | None = None, expected_status: int = 200) -> dict:
-    url = fs_url(op)
-    if method == "GET":
-        response = requests.get(url, params=params, headers=HEADERS)
-    elif method == "POST":
-        response = requests.post(url, json=payload, headers=HEADERS)
-    elif method == "PUT":
-        response = requests.put(url, json=payload, headers=HEADERS)
-    elif method == "DELETE":
-        response = requests.delete(url, params=params, headers=HEADERS)
-    else:
-        raise ValueError(f"Unsupported method: {method}")
+def submit_and_wait(label: str, op: str, data: dict | None = None, expected_status: int = 200) -> dict:
+    """General filesystem submit helper - caller does not choose HTTP method.
 
-    data = assert_status(label, response, expected=expected_status)
-    task_id = data.get("task_id")
+    The correct verb and encoding are decided inside filesystem_request by
+    inspecting BASE_URL (api/v1 vs api/v2) and the operation name. Callers
+    only provide the operation and a unified data dict.
+    """
+    url = fs_url(op)
+    response = filesystem_request(url, HEADERS, data=data, base_url=BASE_URL, op=op)
+
+    resp_data = assert_status(label, response, expected=expected_status)
+    task_id = resp_data.get("task_id")
     if not task_id:
         print(f"  [FAIL] {label}: no task_id in response")
-        print(data)
+        print(resp_data)
         sys.exit(1)
     print(f"  [INFO] task_id = {task_id}")
     return wait_for_task(task_id)
@@ -82,9 +82,8 @@ def test_mkdir() -> bool:
     try:
         submit_and_wait(
             "mkdir (create test directory)",
-            "POST",
             "mkdir",
-            payload={"path": TEST_DIR, "parent": True},
+            data={"path": TEST_DIR, "parent": True},
             expected_status=201,
         )
         return True
@@ -137,9 +136,49 @@ def test_ls_dir() -> bool:
     try:
         submit_and_wait(
             "ls (list test directory)",
-            "POST",
             "ls",
-            payload={"path": TEST_DIR},
+            data={"path": TEST_DIR},
+        )
+        return True
+    except SystemExit:
+        return False
+
+
+def test_cp() -> bool:
+    section("TEST: cp")
+    try:
+        submit_and_wait(
+            "cp (copy notes.txt to notes_copy.txt)",
+            "cp",
+            data={"path": TEST_TEXT_FILE, "target_path": TEST_COPY_FILE},
+            expected_status=201,
+        )
+        return True
+    except SystemExit:
+        return False
+
+
+def test_mv() -> bool:
+    section("TEST: mv")
+    try:
+        submit_and_wait(
+            "mv (move data.json to data_moved.json)",
+            "mv",
+            data={"path": TEST_JSON_FILE, "target_path": TEST_MOVED_FILE},
+            expected_status=201,
+        )
+        return True
+    except SystemExit:
+        return False
+
+
+def test_stat() -> bool:
+    section("TEST: stat")
+    try:
+        submit_and_wait(
+            "stat (metadata of notes.txt)",
+            "stat",
+            data={"path": TEST_TEXT_FILE, "dereference": False},
         )
         return True
     except SystemExit:
@@ -151,15 +190,13 @@ def test_chmod() -> bool:
     try:
         submit_and_wait(
             "chmod (set notes.txt permissions to 644)",
-            "POST",
             "chmod",
-            payload={"path": TEST_TEXT_FILE, "mode": "644"},
+            data={"path": TEST_TEXT_FILE, "mode": "644"},
         )
         submit_and_wait(
             "chmod (set subdir permissions to 755)",
-            "POST",
             "chmod",
-            payload={"path": TEST_SUBDIR, "mode": "755"},
+            data={"path": TEST_SUBDIR, "mode": "755"},
         )
         return True
     except SystemExit:
@@ -171,15 +208,13 @@ def test_chown() -> bool:
     try:
         submit_and_wait(
             "chown (set notes.txt owner)",
-            "POST",
             "chown",
-            payload={"path": TEST_TEXT_FILE, "owner": OWNER, "group": "users"},
+            data={"path": TEST_TEXT_FILE, "owner": OWNER, "group": "users"},
         )
         submit_and_wait(
             "chown (set subdir owner)",
-            "POST",
             "chown",
-            payload={"path": TEST_SUBDIR, "owner": OWNER, "group": "users"},
+            data={"path": TEST_SUBDIR, "owner": OWNER, "group": "users"},
         )
         return True
     except SystemExit:
@@ -191,9 +226,8 @@ def test_head() -> bool:
     try:
         submit_and_wait(
             "head (read first lines of notes.txt)",
-            "POST",
             "head",
-            payload={"path": TEST_TEXT_FILE, "lines": 5},
+            data={"path": TEST_TEXT_FILE, "lines": 5},
         )
         return True
     except SystemExit:
@@ -205,9 +239,8 @@ def test_view() -> bool:
     try:
         submit_and_wait(
             "view (read bytes from notes.txt)",
-            "POST",
             "view",
-            payload={"path": TEST_TEXT_FILE, "size": 100, "offset": 0},
+            data={"path": TEST_TEXT_FILE, "size": 100, "offset": 0},
         )
         return True
     except SystemExit:
@@ -219,9 +252,8 @@ def test_tail() -> bool:
     try:
         submit_and_wait(
             "tail (read last lines of notes.txt)",
-            "POST",
             "tail",
-            payload={"path": TEST_TEXT_FILE, "lines": 5},
+            data={"path": TEST_TEXT_FILE, "lines": 5},
         )
         return True
     except SystemExit:
@@ -233,9 +265,8 @@ def test_checksum() -> bool:
     try:
         submit_and_wait(
             "checksum (SHA-256 of notes.txt)",
-            "POST",
             "checksum",
-            payload={"path": TEST_TEXT_FILE},
+            data={"path": TEST_TEXT_FILE},
         )
         return True
     except SystemExit:
@@ -247,15 +278,13 @@ def test_file() -> bool:
     try:
         submit_and_wait(
             "file (type of notes.txt)",
-            "POST",
             "file",
-            payload={"path": TEST_TEXT_FILE},
+            data={"path": TEST_TEXT_FILE},
         )
         submit_and_wait(
             "file (type of subdir)",
-            "POST",
             "file",
-            payload={"path": TEST_SUBDIR},
+            data={"path": TEST_SUBDIR},
         )
         return True
     except SystemExit:
@@ -267,9 +296,8 @@ def test_rm() -> bool:
     try:
         submit_and_wait(
             "rm (remove test directory)",
-            "POST",
             "rm",
-            payload={"path": TEST_DIR},
+            data={"path": TEST_DIR},
         )
         return True
     except SystemExit:
@@ -281,7 +309,7 @@ def test_rm() -> bool:
 def main() -> None:
     global BASE_URL, HEADERS, FILESYSTEM_RESOURCE_ID, COMPUTE_RESOURCE_ID
     global ACCOUNT, QUEUE, FILESYSTEM, OWNER, BASE_PATH, TEST_DIR, TEST_SUBDIR, TEST_SUBDIR_FILE
-    global TEST_JSON_FILE, TEST_TEXT_FILE
+    global TEST_JSON_FILE, TEST_TEXT_FILE, TEST_COPY_FILE, TEST_MOVED_FILE
 
     BASE_URL = get_base_url()
     HEADERS = get_headers()
@@ -297,6 +325,8 @@ def main() -> None:
     TEST_SUBDIR_FILE = f"{TEST_SUBDIR}/test.txt"
     TEST_JSON_FILE = f"{TEST_DIR}/data.json"
     TEST_TEXT_FILE = f"{TEST_DIR}/notes.txt"
+    TEST_COPY_FILE = f"{TEST_DIR}/notes_copy.txt"
+    TEST_MOVED_FILE = f"{TEST_DIR}/data_moved.json"
 
     print("\nFilesystem Test Suite")
     print(f"  BASE_URL               : {BASE_URL}")
@@ -307,10 +337,15 @@ def main() -> None:
     print(f"  TEST_SUBDIR            : {TEST_SUBDIR}")
     print(f"  TEST_TEXT_FILE         : {TEST_TEXT_FILE}")
     print(f"  TEST_JSON_FILE         : {TEST_JSON_FILE}")
+    print(f"  TEST_COPY_FILE         : {TEST_COPY_FILE}")
+    print(f"  TEST_MOVED_FILE        : {TEST_MOVED_FILE}")
 
     record("mkdir", test_mkdir)
     record("populate", test_populate)
     record("ls", test_ls_dir)
+    record("cp", test_cp)
+    record("mv", test_mv)
+    record("stat", test_stat)
     record("chmod", test_chmod)
     record("chown", test_chown)
     record("head", test_head)

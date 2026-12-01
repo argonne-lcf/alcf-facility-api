@@ -16,6 +16,9 @@ from alcf.filesystem.validation import (
     TailInputData,
     ViewInputData,
     MkdirInputData,
+    CpInputData,
+    MvInputData,
+    StatInputData,
     BaseModelWithPath,
 )
 from alcf.maintenance import require_component_operational
@@ -325,8 +328,34 @@ class AlcfAdapter(FilesystemFacilityAdapter, AlcfAuthenticatedAdapter):
         user: User, 
         path: str, 
         dereference: bool,
+    ) -> str:
+
+        # Unsupported option
+        if dereference:
+            raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="'dereference' option for 'stat' not implemented yet.")
+
+        # Build data for the command
+        input_data = input_data = {
+            "path": path,
+            "dereference": dereference
+        }
+
+        # Validate data
+        validate_data_with_path(input_data, StatInputData, resource.name)
+
+        # Submit task to Globus Compute and wait for the result
+        task_id = await globus_utils.submit_task("stat", resource.name, input_data, user)
+
+        # Return task ID to the user
+        return task_id
+
+
+    # Format stat response
+    def format_stat_response(
+        self: "AlcfAdapter",
+        result
     ) -> filesystem_models.GetFileStatResponse:
-        raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="Not implemented yet.")
+        return filesystem_models.GetFileStatResponse(output=result)
 
 
     # Rm
@@ -460,8 +489,27 @@ class AlcfAdapter(FilesystemFacilityAdapter, AlcfAuthenticatedAdapter):
         resource: status_models.Resource, 
         user: User, 
         request_model: filesystem_models.PostMoveRequest,
+   ) -> str:
+
+        # Build data for the command
+        input_data = request_model.model_dump()
+
+        # Validate data
+        validate_data_with_path(input_data, MvInputData, resource.name)
+
+        # Submit task to Globus Compute and wait for the task ID
+        task_id = await globus_utils.submit_task("mv", resource.name, input_data, user)
+
+        # Return task ID to the user
+        return task_id
+    
+
+    # Format mv response
+    def format_mv_response(
+        self: "AlcfAdapter",
+        result
     ) -> filesystem_models.PostMoveResponse:
-        raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="Not implemented yet.")
+        return filesystem_models.PostMoveResponse(**result)
 
 
     # Cp
@@ -472,5 +520,24 @@ class AlcfAdapter(FilesystemFacilityAdapter, AlcfAuthenticatedAdapter):
         resource: status_models.Resource, 
         user: User, 
         request_model: filesystem_models.PostCopyRequest,
+    ) -> str:
+        
+        # Build data for the command
+        input_data = request_model.model_dump()
+
+        # Validate data
+        validate_data_with_path(input_data, CpInputData, resource.name)
+
+        # Submit task to Globus Compute and wait for the task ID
+        task_id = await globus_utils.submit_task("cp", resource.name, input_data, user)
+
+        # Return task ID to the user
+        return task_id
+    
+
+    # Format cp response
+    def format_cp_response(
+        self: "AlcfAdapter",
+        result
     ) -> filesystem_models.PostCopyResponse:
-        raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="Not implemented yet.")
+        return filesystem_models.PostCopyResponse(**result)

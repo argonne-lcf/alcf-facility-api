@@ -28,7 +28,6 @@ def get_ni_rest_api_url() -> str:
         )
     
 
-# TODO: introduce reusable Redis caching functions with in-memory fallback
 @cache_manager.cached(ttl=CACHE_TTL_NI_REST)
 async def get_ni_rest(
     url: str = None,
