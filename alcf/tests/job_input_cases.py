@@ -234,4 +234,9 @@ fi
         "commands": "if [[ -o nounset ]]; then echo NOUNSET_ON; else echo NOUNSET_OFF; fi\n",
         "expected": "NOUNSET_ON",
     },
+    {
+        "bash_flags": "-l",
+        "commands": "\nset -eo pipefail\necho \"LINE1 double-quoted\"\necho 'LINE2 single-quoted'\nX=$(printf '%s' \"a b\"); echo \"LINE3 subst=$X \"\necho LINE4 done\n",
+        "expected": "LINE1 double-quoted\nLINE2 single-quoted\nLINE3 subst=a b \nLINE4 done",
+    },
 ]
