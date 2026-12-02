@@ -226,6 +226,17 @@ def normalize_shell_command(graphql_job: graphql_models.Job) -> graphql_models.J
 def _build_script_with_flags(flags: str, commands: str) -> str:
     """Build a bash script body that preserves `commandArgs[0]` flags."""
 
+    # Reject embedded shebang lines: they would be silently ignored as comments
+    if commands.lstrip().startswith("#!"):
+        raise HTTPException(
+            status_code=HTTP_400_BAD_REQUEST,
+            detail=(
+                "Multi-line commands must not start with a shebang ('#!') "
+                "since the shebang is generated from commandArgs[0]. "
+                "Pass flags in commandArgs[0] (e.g. '-lc'), not inside commandArgs[1]."
+            ),
+        )
+
     # No flags to preserve: just return the body unchanged.
     if not flags or flags in ("-c", "--"):
         return commands
