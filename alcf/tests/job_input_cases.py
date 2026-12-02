@@ -224,4 +224,14 @@ fi
         "commands": "if shopt -q login_shell; then echo IS_LOGIN; else echo NOT_LOGIN; fi\n",
         "expected": "IS_LOGIN",
     },
+    {
+        "bash_flags": "-x",
+        "commands": "exec 2>&1\necho hello\n",
+        "expected": "+ echo hello\nhello",
+    },
+    {
+        "bash_flags": "-u",
+        "commands": "if [[ -o nounset ]]; then echo NOUNSET_ON; else echo NOUNSET_OFF; fi\n",
+        "expected": "NOUNSET_ON",
+    },
 ]
