@@ -181,6 +181,11 @@ class AlcfAdapter(AccountFacilityAdapter, AlcfAuthenticatedAdapter):
         """Create IRI allocation from Ni data"""
         try:
             capability = next(c for c in ni_capabilities if c.name.lower() == ni_allocation.resource.lower())
+            if capability is None:
+                raise HTTPException(
+                    detail=f"No capability found for resource '{ni_allocation.resource}'",
+                    status_code=HTTP_500_INTERNAL_SERVER_ERROR
+                )
             return account_models.ProjectAllocation(
                 id=ni_allocation.allocation_id,
                 project_id=project.id,
@@ -192,7 +197,6 @@ class AlcfAdapter(AccountFacilityAdapter, AlcfAuthenticatedAdapter):
                         unit=ni_allocation.unit
                     )
                 ]
-         
             )
         except Exception as e:
             error_message = generate_error_message("Cannot parse allocation", e)
