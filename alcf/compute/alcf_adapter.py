@@ -8,6 +8,7 @@ from alcf.compute.graphql.converters import (
     get_graphql_job_from_iri_jobspec,
     get_iri_job_from_graphql_job,
     get_pbs_state_from_iri_state,
+    get_http_code_from_pbs_error,
 )
 from alcf.maintenance import require_component_operational
 from alcf.enums import APIComponent
@@ -314,8 +315,9 @@ class AlcfAdapter(ComputeFacilityAdapter, AlcfAuthenticatedAdapter):
         
         # Error if data validation went wrong
         if response.error:
+            status_code = get_http_code_from_pbs_error(response.error.errorMessage)
             raise HTTPException(
-                status_code=HTTP_500_INTERNAL_SERVER_ERROR,
+                status_code=status_code,
                 detail=response.error.errorMessage
             )
         
