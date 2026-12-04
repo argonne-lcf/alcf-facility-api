@@ -26,6 +26,24 @@ PBS_STATE_FROM_IRI_STATE = {
 }
 SUPPORTED_IRI_STATES = list(PBS_STATE_FROM_IRI_STATE.keys())
 
+# errorCode to HTTP code mapping
+HTTP_CODE_FROM_PBS_ERROR = {
+    # 403
+    "Access to queue is denied": 403,
+    "is not member of project": 403,
+    # 404
+    "Reason: not found": 404,
+    "Unknown queue": 404,
+    # 409
+    "Job has finished": 409,
+    "Request invalid for state of job": 409,
+    # 422
+    "Job violates queue and/or server resource limits": 422,
+    "Invalid filesystem identifiers": 422,
+    # 429
+    "would exceed queue generic's per-user limit": 429,
+}
+
 
 # Get nested value
 def get_nested_value(obj, path):
@@ -319,3 +337,16 @@ def get_pbs_state_from_iri_state(state: str) -> List[int]:
             status_code=HTTP_400_BAD_REQUEST,
             detail=f"Job state '{state}' not supported. Supported states: {SUPPORTED_IRI_STATES}."
         )
+
+
+# Get HTTP code from PBS error
+def get_http_code_from_pbs_error(error_message: str) -> str:
+    """Return HTTP status code from GraphQL errorMessage (500 if not supported yet)."""
+    if error_message:
+        return next(
+            (code for pattern, code in HTTP_CODE_FROM_PBS_ERROR.items() if pattern in error_message),
+            HTTP_500_INTERNAL_SERVER_ERROR
+        )
+    else:
+        return HTTP_500_INTERNAL_SERVER_ERROR
+    
