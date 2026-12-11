@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timezone
 
 from fastapi import HTTPException
 from starlette.status import HTTP_500_INTERNAL_SERVER_ERROR, HTTP_400_BAD_REQUEST
@@ -28,6 +29,16 @@ PBS_STATE_FROM_IRI_STATE = {
 }
 SUPPORTED_IRI_STATES = list(PBS_STATE_FROM_IRI_STATE.keys())
 
+# Map from GraphQL JobTasksResources field name to PBS-qstat-style resources_used key
+RESOURCES_USED_FIELD_MAPPING = {
+    "wallClockTime": "walltime",
+    "cpuTime": "cput",
+    "cpuPercentage": "cpupercent",
+    "physicalMemory": "mem",
+    "virtualMemory": "vmem",
+    "slots": "ncpus",
+    "gpus": "ngpus",
+}
 
 # Get nested value
 def get_nested_value(obj, path):
@@ -77,6 +88,7 @@ def set_nested_value(data: dict, path: str, value: Any) -> dict:
 
 # Format dictionary name/value entries
 def format_name_value_entries(input_dict: dict) -> list[dict]:
+    """Convert dictionary into a list of {'name': ..., 'value': ...} dictionaries."""
     name_value_dict = []
     for name, value in input_dict.items():
         name_value_dict.append(
@@ -89,6 +101,15 @@ def format_name_value_entries(input_dict: dict) -> list[dict]:
         return name_value_dict
     else:
         return None
+
+
+# Parse list of name/value entries into dictionary
+def parse_name_value_entries(entries: list[dict]) -> dict:
+    """Convert a list of {'name': ..., 'value': ...} dictionaries into a single dictionary."""
+    if not entries:
+        return None
+    result = {entry["name"]: entry.get("value") for entry in entries if entry.get("name") is not None}
+    return result if result else None
 
 
 # Format custom resources
@@ -262,8 +283,69 @@ def _build_script_with_flags(flags: str, commands: str) -> str:
     return f"#!/bin/bash -{shebang_flags}\n{commands}"
 
 
+# Build resources_used dictionary from GraphQL resourcesUsed.jobResources
+def build_resources_used(graphql_job: graphql_models.Job) -> dict:
+    """Flatten GraphQL resourcesUsed.jobResources into a PBS-qstat-style resources_used dict."""
+    used = graphql_job.resourcesUsed
+    if not used or not used.jobResources:
+        return None
+    resources_used = {
+        pbs_key: getattr(used.jobResources, gql_field)
+        for gql_field, pbs_key in RESOURCES_USED_FIELD_MAPPING.items()
+        if getattr(used.jobResources, gql_field) is not None
+    }
+    return resources_used if resources_used else None
+
+
+# Convert a PBS microsecond epoch timestamp into a human-readable ISO-8601 UTC string
+def format_epoch_micros(micros: int) -> str:
+    """Convert an epoch value in microseconds into an ISO-8601 UTC string (e.g. 2026-12-11T01:41:09Z)."""
+    if not micros:
+        return None
+    return datetime.fromtimestamp(micros / 1_000_000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# Build status.meta_data dictionary from GraphQL Job
+def build_job_meta_data(graphql_job: graphql_models.Job) -> dict:
+    """Build a scheduler-side meta_data dictionary from a GraphQL Job."""
+
+    # Strip "@host" suffix from owner since the host varies per request initiator
+    owner = graphql_job.owner.split("@", 1)[0] if graphql_job.owner else None
+
+    # Collect allocated machine names (hostnames of nodes running the job)
+    allocated_machines = (
+        [m.name for m in graphql_job.allocatedMachines if m.name]
+        if graphql_job.allocatedMachines else None
+    ) or None
+
+    # Assemble candidate entries (fields duplicated in job_spec are omitted)
+    candidates = {
+        "owner": owner,
+        "submit_host": graphql_job.submitHost,
+        "comment": graphql_job.comment,
+        "priority": graphql_job.priority,
+        "hold_type": graphql_job.holdType,
+        "rerunnable": graphql_job.rerunnable,
+        "session_id": graphql_job.sessionId,
+        "submit_time": format_epoch_micros(graphql_job.submitTime),
+        "start_time": format_epoch_micros(graphql_job.startTime),
+        "end_time": format_epoch_micros(graphql_job.endTime),
+        "eligible_time": format_epoch_micros(graphql_job.eligibleTime),
+        "modified_time": format_epoch_micros(graphql_job.modifiedTime),
+        "allocated_machines": allocated_machines,
+        "resources_used": build_resources_used(graphql_job),
+    }
+
+    # Strip None entries so clients only see what PBS actually returned
+    meta_data = {k: v for k, v in candidates.items() if v is not None}
+    return meta_data if meta_data else None
+
+
 # Get IRI Job from GraphQL Job
-def get_iri_job_from_graphql_job(graphql_job: graphql_models.Job) -> compute_models.Job:
+def get_iri_job_from_graphql_job(
+    graphql_job: graphql_models.Job,
+    include_spec: bool = False,
+) -> compute_models.Job:
     """Convert a GraphQL Job to an IRI Job."""
     
     # Define mapping ('iri_job':'graphql_job')
@@ -271,15 +353,77 @@ def get_iri_job_from_graphql_job(graphql_job: graphql_models.Job) -> compute_mod
         'id': 'jobId',
         'status.state': lambda j: get_iri_state_from_pbs_state(graphql_job.status.state) if j.status and j.status.state is not None else None,
         'status.exit_code': lambda j: j.status.exitStatus if j.status else None,
-        'job_spec.attributes.queue_name': lambda j: j.queue.name if j.queue else None,
-        'job_spec.attributes.account': lambda j: j.accountingId,
+        'status.meta_data': lambda j: build_job_meta_data(j),
     }
     
     # Apply mapping
     iri_data = generate_dictionary_from_mapping(graphql_job, field_mapping)
-        
+
+    # Attach full job spec if requested, otherwise fall back to queue/account only
+    if include_spec:
+        iri_data['job_spec'] = get_iri_jobspec_from_graphql_job(graphql_job)
+    else:
+        iri_data = set_nested_value(iri_data, 'job_spec.attributes.queue_name', graphql_job.queue.name if graphql_job.queue else None)
+        iri_data = set_nested_value(iri_data, 'job_spec.attributes.account', graphql_job.accountingId)
+
     # Create and return the IRI Job object
     return compute_models.Job(**iri_data)
+
+
+# Get node count from GraphQL resourcesRequested
+def get_node_count_from_graphql_job(graphql_job: graphql_models.Job) -> int:
+    """Return node count from GraphQL taskCount (prefer max, fallback to min)."""
+    resources = graphql_job.resourcesRequested
+    if not resources or not resources.taskCount:
+        return None
+    return resources.taskCount.max or resources.taskCount.min
+
+
+# Get first tasks resources entry
+def get_first_tasks_resources(graphql_job: graphql_models.Job) -> graphql_models.TasksResource:
+    """Return the first tasksResources entry (if any)."""
+    resources = graphql_job.resourcesRequested
+    if not resources or not resources.tasksResources:
+        return None
+    return resources.tasksResources[0]
+
+
+# Get custom attributes dictionary from GraphQL jobResources
+def get_custom_attributes_from_graphql_job(graphql_job: graphql_models.Job) -> dict:
+    """Return dictionary of custom attributes from GraphQL jobResources.customResources."""
+    resources = graphql_job.resourcesRequested
+    if not resources or not resources.jobResources or not resources.jobResources.customResources:
+        return None
+    return parse_name_value_entries(resources.jobResources.customResources)
+
+
+# Get IRI JobSpec from GraphQL Job
+def get_iri_jobspec_from_graphql_job(graphql_job: graphql_models.Job) -> compute_models.JobSpec:
+    """
+    Convert a GraphQL Job to an IRI JobSpe.
+    Only fields present in the PBS allowed-field whitelist are exposed. User-side
+    details such as executable, arguments, working directory, stdin path, and
+    environment variables are intentionally omitted.
+    """
+
+    # Define mapping ('iri_jobspec':'graphql_job')
+    field_mapping = {
+        'name': 'name',
+        'stdout_path': 'outputPath',
+        'stderr_path': 'errorPath',
+        'resources.node_count': lambda j: get_node_count_from_graphql_job(j),
+        'resources.cpu_cores_per_process': lambda j: get_first_tasks_resources(j).slots if get_first_tasks_resources(j) else None,
+        'attributes.duration': lambda j: j.resourcesRequested.jobResources.wallClockTime if j.resourcesRequested and j.resourcesRequested.jobResources else None,
+        'attributes.queue_name': lambda j: j.queue.name if j.queue else None,
+        'attributes.account': lambda j: j.accountingId,
+        'attributes.custom_attributes': lambda j: get_custom_attributes_from_graphql_job(j),
+    }
+
+    # Apply mapping
+    iri_data = generate_dictionary_from_mapping(graphql_job, field_mapping)
+
+    # Create and return the IRI JobSpec object
+    return compute_models.JobSpec(**iri_data)
 
 
 # Generate dictionary from mapping
