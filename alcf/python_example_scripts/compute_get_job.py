@@ -20,7 +20,7 @@ headers = {
 
 # Build URL
 historical = "true" if historical else "false"
-url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}/{job_id}?historical={historical}"
+url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}/{job_id}?historical={historical}&include_spec=false"
 
 # Send request to Facility API
 response = requests.get(url, headers=headers)

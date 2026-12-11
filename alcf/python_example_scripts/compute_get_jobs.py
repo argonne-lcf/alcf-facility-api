@@ -19,7 +19,7 @@ filters = {
     #"states": ["active", "queued"],
     #"jobIds": ["7299126", "7246872"],
     #"queue": "debug",
-    "accountingId": "AuroraGPT",
+    #"accountingId": "AuroraGPT",
 }
 
 # Build headers
@@ -30,7 +30,7 @@ headers = {
 
 # Build URL
 historical = "true" if historical else "false"
-url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}?historical={historical}&limit={limit}&offset={offset}"
+url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}?historical={historical}&limit={limit}&offset={offset}&include_spec=false"
 
 # Send request to Facility API
 response = requests.post(url, headers=headers, json=filters)
