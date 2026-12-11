@@ -48,7 +48,7 @@ filesystem_model_responses = {
     "checksum": filesystem_models.GetFileChecksumResponse,
     "file": filesystem_models.GetFileTypeResponse,
     "tail": filesystem_models.GetFileTailResponse,
-    "copy": filesystem_models.PostCopyResponse,
+    "cp": filesystem_models.PostCopyResponse,
     "mv": filesystem_models.PostMoveResponse,
     "stat": filesystem_models.GetFileStatResponse
 }
