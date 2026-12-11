@@ -71,6 +71,50 @@ def get_list_jobs_query() -> str:
                             name
                         }
                         accountingId
+                        name
+                        errorPath
+                        outputPath
+                        comment
+                        priority
+                        holdType
+                        rerunnable
+                        sessionId
+                        submitHost
+                        submitTime
+                        startTime
+                        endTime
+                        eligibleTime
+                        modifiedTime
+                        allocatedMachines {
+                            name
+                        }
+                        resourcesRequested {
+                            taskCount {
+                                min
+                                max
+                            }
+                            tasksResources {
+                                slots
+                            }
+                            jobResources {
+                                wallClockTime
+                                customResources {
+                                    name
+                                    value
+                                }
+                            }
+                        }
+                        resourcesUsed {
+                            jobResources {
+                                wallClockTime
+                                cpuTime
+                                cpuPercentage
+                                physicalMemory
+                                virtualMemory
+                                slots
+                                gpus
+                            }
+                        }
                     }
                 }
             }
