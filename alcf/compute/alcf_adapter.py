@@ -171,11 +171,6 @@ class AlcfAdapter(ComputeFacilityAdapter, AlcfAuthenticatedAdapter):
         include_spec: bool = False,
     ) -> compute_models.Job:
 
-        # [TEMPORARY]
-        # Error if input variables are not supported yet
-        if include_spec:
-            raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="'include_spec' not supported yet.")
-
         # Build filters
         filters = self.__generate_jobs_filters(historical, {"jobIds": [job_id]})
         
@@ -204,7 +199,7 @@ class AlcfAdapter(ComputeFacilityAdapter, AlcfAuthenticatedAdapter):
             )
 
         # Create and return IRI-compliant job response
-        iri_response = get_iri_job_from_graphql_job(response.node)
+        iri_response = get_iri_job_from_graphql_job(response.node, include_spec=include_spec)
         return iri_response
 
     
@@ -221,11 +216,6 @@ class AlcfAdapter(ComputeFacilityAdapter, AlcfAuthenticatedAdapter):
         historical: bool = False,
         include_spec: bool = False,
     ) -> list[compute_models.Job]:
-        
-        # [TEMPORARY]
-        # Error if input variables are not supported yet
-        if include_spec:
-            raise HTTPException(status_code=HTTP_501_NOT_IMPLEMENTED, detail="'include_spec' not supported yet.")
 
         # Build filters
         filters = self.__generate_jobs_filters(historical, filters)
@@ -257,7 +247,7 @@ class AlcfAdapter(ComputeFacilityAdapter, AlcfAuthenticatedAdapter):
         # Create and return IRI-compliant job response        
         responses = [validate_job_response(edge) for edge in response if edge["node"]]
         responses = responses[offset:offset+limit]
-        iri_response = [get_iri_job_from_graphql_job(r.node) for r in responses]
+        iri_response = [get_iri_job_from_graphql_job(r.node, include_spec=include_spec) for r in responses]
         return iri_response
 
     

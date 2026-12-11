@@ -4,7 +4,12 @@ from typing import List, Optional
 class JobTasksResources(BaseModel):
     index: Optional[str] = ""
     wallClockTime: Optional[int] = None
+    cpuTime: Optional[int] = None
+    cpuPercentage: Optional[float] = None
     physicalMemory: Optional[int] = None
+    virtualMemory: Optional[int] = None
+    slots: Optional[int] = None
+    gpus: Optional[int] = None
     customResources: Optional[list[dict[str,str]]] = None
 
 class TasksResource(BaseModel):
@@ -28,6 +33,9 @@ class JobStatus(BaseModel):
 class Queue(BaseModel):
     name: Optional[str] = None
 
+class AllocatedMachine(BaseModel):
+    name: Optional[str] = None
+
 class Job(BaseModel):
     jobId: Optional[str] = None
     status: Optional[JobStatus] = None
@@ -41,13 +49,22 @@ class Job(BaseModel):
     resourcesRequested: Optional[JobResources] = None
     resourcesUsed: Optional[JobResources] = None
     queue: Optional[Queue] = None
-    startTime: Optional[str] = None
-    endTime: Optional[str] = None
-    submitTime: Optional[str] = None
     name: Optional[str] = None
     errorPath: Optional[str] = None
     outputPath: Optional[str] = None
     accountingId: Optional[str] = None
+    comment: Optional[str] = None
+    priority: Optional[int] = None
+    holdType: Optional[str] = None
+    rerunnable: Optional[bool] = None
+    sessionId: Optional[int] = None
+    submitHost: Optional[str] = None
+    submitTime: Optional[int] = None
+    startTime: Optional[int] = None
+    endTime: Optional[int] = None
+    eligibleTime: Optional[int] = None
+    modifiedTime: Optional[int] = None
+    allocatedMachines: Optional[List[AllocatedMachine]] = None
 
 class ErrorResponse(BaseModel):
     errorCode: int
