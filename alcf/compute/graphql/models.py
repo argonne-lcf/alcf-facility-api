@@ -58,7 +58,6 @@ class Job(BaseModel):
     holdType: Optional[str] = None
     rerunnable: Optional[bool] = None
     sessionId: Optional[int] = None
-    submitHost: Optional[str] = None
     submitTime: Optional[int] = None
     startTime: Optional[int] = None
     endTime: Optional[int] = None

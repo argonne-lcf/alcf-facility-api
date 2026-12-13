@@ -79,7 +79,6 @@ def get_list_jobs_query() -> str:
                         holdType
                         rerunnable
                         sessionId
-                        submitHost
                         submitTime
                         startTime
                         endTime

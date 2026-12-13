@@ -330,7 +330,6 @@ def build_job_meta_data(graphql_job: graphql_models.Job) -> dict:
     # Assemble candidate entries (fields duplicated in job_spec are omitted)
     candidates = {
         "owner": owner,
-        "submit_host": graphql_job.submitHost,
         "comment": graphql_job.comment,
         "priority": graphql_job.priority,
         "hold_type": graphql_job.holdType,
