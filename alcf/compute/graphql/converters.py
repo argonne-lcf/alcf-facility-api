@@ -353,9 +353,12 @@ def get_iri_job_from_graphql_job(
         'id': 'jobId',
         'status.state': lambda j: get_iri_state_from_pbs_state(graphql_job.status.state) if j.status and j.status.state is not None else None,
         'status.exit_code': lambda j: j.status.exitStatus if j.status else None,
-        'status.meta_data': lambda j: build_job_meta_data(j),
     }
-    
+
+    # Only include meta_data when the full spec is requested
+    if include_spec:
+        field_mapping['status.meta_data'] = lambda j: build_job_meta_data(j)
+
     # Apply mapping
     iri_data = generate_dictionary_from_mapping(graphql_job, field_mapping)
 
