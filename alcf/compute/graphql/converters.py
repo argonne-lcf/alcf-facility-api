@@ -305,6 +305,15 @@ def format_epoch_micros(micros: int) -> str:
     return datetime.fromtimestamp(micros / 1_000_000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# Strip "host:" prefix from a PBS path (e.g. "host.example.com:/home/u/out" -> "/home/u/out")
+def strip_host_prefix(path: str) -> str:
+    """Return path without the leading "host:" prefix; fall back to the original if the split does not yield a non-empty path."""
+    if not path or ":" not in path:
+        return path
+    _, _, remainder = path.partition(":")
+    return remainder if remainder else path
+
+
 # Build status.meta_data dictionary from GraphQL Job
 def build_job_meta_data(graphql_job: graphql_models.Job) -> dict:
     """Build a scheduler-side meta_data dictionary from a GraphQL Job."""
@@ -412,8 +421,8 @@ def get_iri_jobspec_from_graphql_job(graphql_job: graphql_models.Job) -> compute
     # Define mapping ('iri_jobspec':'graphql_job')
     field_mapping = {
         'name': 'name',
-        'stdout_path': 'outputPath',
-        'stderr_path': 'errorPath',
+        'stdout_path': lambda j: strip_host_prefix(j.outputPath),
+        'stderr_path': lambda j: strip_host_prefix(j.errorPath),
         'resources.node_count': lambda j: get_node_count_from_graphql_job(j),
         'resources.cpu_cores_per_process': lambda j: get_first_tasks_resources(j).slots if get_first_tasks_resources(j) else None,
         'attributes.duration': lambda j: j.resourcesRequested.jobResources.wallClockTime if j.resourcesRequested and j.resourcesRequested.jobResources else None,
