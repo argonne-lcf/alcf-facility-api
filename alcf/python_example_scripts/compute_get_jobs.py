@@ -10,6 +10,7 @@ resource_id = "8b9b42f7-572a-4909-8472-a0453436304c" # Crux
 
 # Request data
 historical = False
+include_spec = False
 limit = 10
 offset = 0
 
@@ -30,7 +31,7 @@ headers = {
 
 # Build URL
 historical = "true" if historical else "false"
-url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}?historical={historical}&limit={limit}&offset={offset}&include_spec=false"
+url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}?historical={historical}&limit={limit}&offset={offset}&include_spec={include_spec}"
 
 # Send request to Facility API
 response = requests.post(url, headers=headers, json=filters)

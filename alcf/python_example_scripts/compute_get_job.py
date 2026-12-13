@@ -11,6 +11,7 @@ resource_id = "8b9b42f7-572a-4909-8472-a0453436304c" # Crux
 # Request data
 job_id = "78335"
 historical = True
+include_spec = False
 
 # Build headers
 headers = {
@@ -20,7 +21,7 @@ headers = {
 
 # Build URL
 historical = "true" if historical else "false"
-url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}/{job_id}?historical={historical}&include_spec=false"
+url = f"{os.getenv('BASE_URL')}/compute/status/{resource_id}/{job_id}?historical={historical}&include_spec={include_spec}"
 
 # Send request to Facility API
 response = requests.get(url, headers=headers)
