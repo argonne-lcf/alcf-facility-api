@@ -175,6 +175,8 @@ GLOBUS_AMSC_AUTHORIZED_USERNAMES=["the-user@the-domain", ...]
 OPENTELEMETRY_ENABLED=true
 OTLP_ENDPOINT="<apm-host>:8200"
 OTLP_TOKEN="<your-apm-secret-token>"
+# Alternative to OTLP_TOKEN: use an Elastic API key (base64 id:key) instead
+# OTLP_APIKEY="<your-apm-api-key>"
 OTLP_INSECURE=false
 # Send 100% of the traces, not just a sampling
 OTEL_SAMPLE_RATE=1.0

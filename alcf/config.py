@@ -127,6 +127,7 @@ class OTLPSettings(BaseSettings):
     """OTLP exporter configuration."""
 
     token: Optional[str] = Field(default="")
+    apikey: Optional[str] = Field(default="")
     insecure: Optional[bool] = Field(default=True)
 
     class Config(SettingsConfigDict):
@@ -205,5 +206,11 @@ AUTHORIZED_IDP_DOMAIN = settings.authorized_idp_domain
 TASK_TIMEOUT_SEC = settings.task_timeout_sec
 ENV = settings.env
 OTLP_TOKEN = settings.otlp.token
+OTLP_APIKEY = settings.otlp.apikey
 OTLP_INSECURE = settings.otlp.insecure
-OTLP_HEADERS = {"authorization": f"Bearer {OTLP_TOKEN}"} if OTLP_TOKEN else {}
+if OTLP_TOKEN:
+    OTLP_HEADERS = {"authorization": f"Bearer {OTLP_TOKEN}"}
+elif OTLP_APIKEY:
+    OTLP_HEADERS = {"authorization": f"ApiKey {OTLP_APIKEY}"}
+else:
+    OTLP_HEADERS = {}
