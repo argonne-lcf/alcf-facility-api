@@ -42,8 +42,7 @@ HTTP_CODE_FROM_PBS_ERROR = {
     # 422
     "Job violates queue and/or server resource limits": 422,
     "Invalid filesystem identifiers": 422,
-    # 429
-    "would exceed queue generic's per-user limit": 429,
+    "would exceed queue generic's per-user limit": 422,
 }
 
 
