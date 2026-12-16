@@ -383,4 +383,3 @@ def get_http_code_from_pbs_error(error_message: str) -> int:
         )
     else:
         return HTTP_500_INTERNAL_SERVER_ERROR
-    
