@@ -33,6 +33,8 @@ MATCHED_CASES = [
     ("Job violates queue and/or server resource limits for walltime", 422),
     ("Invalid filesystem identifiers provided in request", 422),
     ("Submission would exceed queue generic's per-user limit of 5", 422),
+    ("Submission would exceed queue capacity's per-project limit of 2", 422),
+    ("Submission would exceed queue debug's per-group limit of 3", 422),
 ]
 
 UNMATCHED_CASES = [

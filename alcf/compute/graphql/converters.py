@@ -49,7 +49,9 @@ HTTP_CODE_FROM_PBS_ERROR = {
     # 422
     "Job violates queue and/or server resource limits": HTTP_422_UNPROCESSABLE_CONTENT,
     "Invalid filesystem identifiers": HTTP_422_UNPROCESSABLE_CONTENT,
-    "would exceed queue generic's per-user limit": HTTP_422_UNPROCESSABLE_CONTENT,
+    "'s per-user limit": HTTP_422_UNPROCESSABLE_CONTENT,
+    "'s per-project limit": HTTP_422_UNPROCESSABLE_CONTENT,
+    "'s per-group limit": HTTP_422_UNPROCESSABLE_CONTENT,
 }
 
 
