@@ -1,7 +1,14 @@
 import base64
 
 from fastapi import HTTPException
-from starlette.status import HTTP_500_INTERNAL_SERVER_ERROR, HTTP_400_BAD_REQUEST
+from starlette.status import (
+    HTTP_400_BAD_REQUEST,
+    HTTP_403_FORBIDDEN,
+    HTTP_404_NOT_FOUND,
+    HTTP_409_CONFLICT,
+    HTTP_422_UNPROCESSABLE_CONTENT,
+    HTTP_500_INTERNAL_SERVER_ERROR,
+)
 from app.routers.compute import models as compute_models
 from alcf.compute.graphql import models as graphql_models
 from typing import Any, List
@@ -27,6 +34,25 @@ PBS_STATE_FROM_IRI_STATE = {
     compute_models.JobState.FAILED.value: [4, 11],
 }
 SUPPORTED_IRI_STATES = list(PBS_STATE_FROM_IRI_STATE.keys())
+
+# errorCode to HTTP code mapping
+HTTP_CODE_FROM_PBS_ERROR = {
+    # 403
+    "Access to queue is denied": HTTP_403_FORBIDDEN,
+    "is not member of project": HTTP_403_FORBIDDEN,
+    # 404
+    "Reason: not found": HTTP_404_NOT_FOUND,
+    "Unknown queue": HTTP_404_NOT_FOUND,
+    # 409
+    "Job has finished": HTTP_409_CONFLICT,
+    "Request invalid for state of job": HTTP_409_CONFLICT,
+    # 422
+    "Job violates queue and/or server resource limits": HTTP_422_UNPROCESSABLE_CONTENT,
+    "Invalid filesystem identifiers": HTTP_422_UNPROCESSABLE_CONTENT,
+    "'s per-user limit": HTTP_422_UNPROCESSABLE_CONTENT,
+    "'s per-project limit": HTTP_422_UNPROCESSABLE_CONTENT,
+    "'s per-group limit": HTTP_422_UNPROCESSABLE_CONTENT,
+}
 
 
 # Get nested value
@@ -347,3 +373,15 @@ def get_pbs_state_from_iri_state(state: str) -> List[int]:
             status_code=HTTP_400_BAD_REQUEST,
             detail=f"Job state '{state}' not supported. Supported states: {SUPPORTED_IRI_STATES}."
         )
+
+
+# Get HTTP code from PBS error
+def get_http_code_from_pbs_error(error_message: str) -> int:
+    """Return HTTP status code from GraphQL errorMessage (500 if not supported yet)."""
+    if error_message:
+        return next(
+            (code for pattern, code in HTTP_CODE_FROM_PBS_ERROR.items() if pattern in error_message),
+            HTTP_500_INTERNAL_SERVER_ERROR
+        )
+    else:
+        return HTTP_500_INTERNAL_SERVER_ERROR
