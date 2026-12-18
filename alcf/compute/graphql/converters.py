@@ -331,13 +331,15 @@ def format_epoch_micros(micros: int) -> str:
     return datetime.fromtimestamp(micros / 1_000_000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-# Strip "host:" prefix from a PBS path (e.g. "host.example.com:/home/u/out" -> "/home/u/out")
-def strip_host_prefix(path: str) -> str:
-    """Return path without the leading "host:" prefix; fall back to the original if the split does not yield a non-empty path."""
-    if not path or ":" not in path:
+# Strip a host qualifier from an absolute PBS output path.
+def strip_host_prefix(path: str | None) -> str | None:
+    """Strip `host:` from `host:/path` without splitting colons inside paths."""
+    if not path:
         return path
-    _, _, remainder = path.partition(":")
-    return remainder if remainder else path
+    host, _, remainder = path.partition(":")
+    if host and "/" not in host and remainder.startswith("/"):
+        return remainder
+    return path
 
 
 # Build status.meta_data dictionary from GraphQL Job
