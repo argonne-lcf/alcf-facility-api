@@ -34,12 +34,13 @@ def record(name: str, fn) -> None:
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
-def list_jobs(historical: bool = False, limit: int = 10, offset: int = 0, filters: dict | None = None) -> list:
+def list_jobs(historical: bool = False, limit: int = 10, offset: int = 0, filters: dict | None = None, include_spec: bool = False) -> list:
     url = f"{BASE_URL}/compute/status/{RESOURCE_ID}"
     params = {
-        "historical": "true" if historical else "false",
+        "historical": historical,
         "limit": limit,
         "offset": offset,
+        "include_spec": include_spec,
     }
     response = requests.post(url, params=params, json=filters or {}, headers=HEADERS)
     data = assert_status("list jobs", response, expected=200)
@@ -279,6 +280,34 @@ def test_list_jobs_filter_by_job_ids() -> bool:
         return False
 
 
+def test_list_jobs_include_spec() -> bool:
+    section("TEST: list jobs with include_spec=true populates job_spec fields")
+    try:
+        jobs = list_jobs(historical=True, limit=5, include_spec=True)
+        ok = assert_jobs_not_empty(jobs, "include_spec jobs")
+        ok = assert_all_jobs_have_valid_structure(jobs) and ok
+        if not ok:
+            return False
+
+        # At least one job should carry spec fields populated by include_spec
+        enriched = 0
+        for job in jobs:
+            spec = job.get("job_spec") or {}
+            resources = spec.get("resources") or {}
+            attributes = spec.get("attributes") or {}
+            if any([spec.get("name"), resources.get("node_count"), attributes.get("duration")]):
+                enriched += 1
+
+        if enriched == 0:
+            print(f"  [FAIL] No job returned any of job_spec.name / resources.node_count / attributes.duration")
+            return False
+
+        print(f"  [OK]  {enriched}/{len(jobs)} jobs returned at least one spec field (name/node_count/duration)")
+        return True
+    except SystemExit:
+        return False
+
+
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 def main() -> None:
@@ -302,6 +331,7 @@ def main() -> None:
     record("list_jobs_combined_filters",      test_list_jobs_combined_filters)
     record("list_jobs_pagination",            test_list_jobs_pagination)
     record("list_jobs_filter_by_job_ids",     test_list_jobs_filter_by_job_ids)
+    record("list_jobs_include_spec",          test_list_jobs_include_spec)
 
     result_summary(passed, failed)
 
